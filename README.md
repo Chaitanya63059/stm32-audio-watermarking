@@ -36,6 +36,51 @@ tools/
 
 Audio files, RAM dumps, HEX/ELF outputs, and CubeIDE build folders are excluded.
 
+## Why Use STM32 Instead Of Only A CPU?
+
+For pure offline processing, a laptop or desktop CPU is faster and more
+convenient. Python/NumPy can process the full WAV file easily because the PC has
+much more RAM, storage, and compute power. This STM32 version is not meant to
+beat a desktop CPU in raw speed.
+
+The purpose of using the STM32F4 Discovery board is to prove that the watermark
+embedding can run on a small embedded target, close to the point where audio is
+captured, transmitted, stored, or played. That matters for embedded audio
+systems, portable recorders, secure logging devices, sensor nodes, and
+standalone DSP demonstrations where a PC may not be available.
+
+The STM32 version shows:
+
+- The embedder can run without Python, NumPy, PyWavelets, or a desktop OS.
+- The algorithm can work with fixed-size `int16_t` PCM buffers.
+- The output can be produced on-device and recovered through ST-LINK RAM export.
+- The memory footprint is visible and constrained, which is important in real
+  embedded DSP systems.
+- The code is closer to real-time streaming firmware than an offline script.
+
+## CPU vs STM32 Tradeoff
+
+| Aspect | Desktop CPU / Python | STM32F407 Discovery |
+|---|---|---|
+| Raw processing speed | Much faster | Slower, but enough for small embedded DSP frames |
+| Memory | Usually GBs | About 192 KB SRAM |
+| Storage | Filesystem available | No filesystem unless SD/USB/FatFs is added |
+| Input format | Direct `.wav` read | PCM array or streamed frames |
+| Best use | Full-length offline processing and analysis | On-device embedding and embedded DSP proof |
+| Debug/output | Files are easy to write | Output must be exported from RAM or streamed out |
+| Power and size | High-power PC | Low-power standalone board |
+
+```mermaid
+flowchart LR
+    A["Desktop CPU / Python"] --> B["Best for full WAV files<br/>fast offline experiments"]
+    C["STM32F407"] --> D["Best for embedded proof<br/>fixed buffers and on-device DSP"]
+    B --> E["Convenient but PC-dependent"]
+    D --> F["Resource-constrained but standalone"]
+```
+
+The STM32 is not faster than a desktop CPU. Its value is that it demonstrates
+the watermarking pipeline under embedded constraints.
+
 ## Workflow Graph
 
 ```mermaid
@@ -80,6 +125,41 @@ That is why the demo output is about:
 
 The full original WAV was not committed because it is much larger than the
 on-chip SRAM workflow can hold.
+
+## Memory Constraints
+
+The main limitation is SRAM, not the watermark algorithm itself.
+
+```text
+STM32F407 Flash: 1024 KB
+STM32F407 SRAM:  about 192 KB
+Demo input:      60000 samples = 120000 bytes
+Demo output:     60000 samples = 120000 bytes
+```
+
+In this demo, `audio_input.h` is stored as `const` data in Flash, while
+`audio_watermarked_pcm[]` is stored in SRAM. The output buffer alone uses about
+120 KB, leaving limited RAM for stack, context, and other variables.
+
+For the original full-length audio:
+
+```text
+510336 samples * 2 bytes/sample = 1020672 bytes
+```
+
+That is about 1 MB for one mono PCM buffer. A full input and full output buffer
+would need about 2 MB, far beyond the STM32F407 SRAM. Therefore, the array-based
+demo intentionally uses a short segment.
+
+```mermaid
+pie title SRAM pressure for this demo
+    "Output PCM buffer" : 120000
+    "Remaining SRAM budget" : 76576
+```
+
+For a full 10-second embedded implementation, the correct design is streaming:
+read one frame from SD/USB/external storage, watermark it, write that frame out,
+then continue. That avoids keeping the entire audio clip in RAM.
 
 ## STM32 RAM Map
 
@@ -182,4 +262,3 @@ The STM32F407 Discovery has 1 MB Flash and about 192 KB SRAM. A full
 10.63-second, 48 kHz, 16-bit mono clip needs about 1 MB just for one PCM buffer.
 The array-based demo therefore uses 60000 samples. Full-length processing should
 stream frames from SD card, USB storage, or another external storage medium.
-
