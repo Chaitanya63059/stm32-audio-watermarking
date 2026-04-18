@@ -1,0 +1,32 @@
+# Build outputs
+Debug/
+Release/
+build/
+*.elf
+*.hex
+*.bin
+*.raw
+*.map
+*.list
+*.o
+*.d
+*.su
+*.cyclo
+
+# Audio/test artifacts
+*.wav
+*.mp3
+*.flac
+output.*
+audio_watermarked.*
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# IDE/local files
+.metadata/
+.settings/
+.vscode/
+.idea/
+
